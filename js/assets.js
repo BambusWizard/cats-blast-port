@@ -64,8 +64,10 @@ export async function loadAssets() {
   }
   const tinted = {};
   function icon(name, color) {
+    const img = icons[name];
+    if (!img) return null;
     const id = `${name}:${color}`;
-    if (!tinted[id]) tinted[id] = tintSolid(icons[name], color);
+    if (!tinted[id]) tinted[id] = tintSolid(img, color);
     return tinted[id];
   }
   return { images, grey, dim, icon };

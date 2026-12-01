@@ -466,19 +466,20 @@ function drawSettings(ctx, assets, game, L) {
   text(ctx, tr('SETTINGS', 'НАСТРОЙКИ'), sheet.x + sheet.w / 2, sheet.y + 70, 56, PAL.text, 'center');
   iconButton(ctx, assets, L.close, 'close', PAL.text, game.view.pressed === 'close');
   const rows = [
-    ['sound', tr('Sound', 'Звук'), game.save.sound],
-    ['music', tr('Music', 'Музыка'), game.save.music],
-    ['vibration', tr('Vibration', 'Вибрация'), game.save.vibration],
+    ['sound', 'sound', tr('Sound', 'Звук'), game.save.sound],
+    ['music', 'music', tr('Music', 'Музыка'), game.save.music],
+    ['vibration', 'vibrate', tr('Vibration', 'Вибрация'), game.save.vibration],
   ];
   rows.forEach((row, i) => {
     const r = L.rows[i];
     const icon = Math.min(72, r.row.h - 8);
     const mid = r.row.y + r.row.h / 2;
-    ctx.drawImage(assets.icon(row[0], PAL.muted), r.row.x, mid - icon / 2, icon, icon);
+    const glyph = assets.icon(row[1], PAL.muted);
+    if (glyph) ctx.drawImage(glyph, r.row.x, mid - icon / 2, icon, icon);
     const labelW = r.pill.x - (r.row.x + icon + 28) - 12;
-    const size = fitSize(ctx, row[1], Math.max(80, labelW), Math.min(42, r.row.h * 0.42));
-    text(ctx, row[1], r.row.x + icon + 20, mid, size, PAL.text, 'left');
-    const on = row[2];
+    const size = fitSize(ctx, row[2], Math.max(80, labelW), Math.min(42, r.row.h * 0.42));
+    text(ctx, row[2], r.row.x + icon + 20, mid, size, PAL.text, 'left');
+    const on = row[3];
     const pill = { ...r.pill, label: on ? tr('ON', 'ВКЛ') : tr('OFF', 'ВЫКЛ') };
     drawButton(ctx, pill, on ? PAL.green : PAL.red, textOn(on ? PAL.green : PAL.red), game.view.pressed === row[0] ? 0.94 : 1);
   });
@@ -587,7 +588,7 @@ function iconButton(ctx, assets, rect, name, color, pressed, rot = 0) {
   panel(ctx, -rect.w / 2, -rect.h / 2, rect.w, rect.h, PAL.panel, PAL.border);
   ctx.rotate(rot);
   const icon = assets.icon(name, color);
-  ctx.drawImage(icon, -36, -36, 72, 72);
+  if (icon) ctx.drawImage(icon, -36, -36, 72, 72);
   ctx.restore();
 }
 

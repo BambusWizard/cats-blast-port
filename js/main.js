@@ -48,11 +48,15 @@ function frame(now) {
   } else if (!game || !assets) {
     drawLoading(ctx, m);
   } else {
-    game.tick(now, dt);
-    if (game.view.mode === 'play' && game.run && !game.over) tg?.enableClosingConfirmation?.();
-    else tg?.disableClosingConfirmation?.();
-    const layout = computeLayout(game, m);
-    draw(ctx, assets, game, layout, now);
+    try {
+      game.tick(now, dt);
+      if (game.view.mode === 'play' && game.run && !game.over) tg?.enableClosingConfirmation?.();
+      else tg?.disableClosingConfirmation?.();
+      const layout = computeLayout(game, m);
+      draw(ctx, assets, game, layout, now);
+    } catch (error) {
+      console.error(error);
+    }
   }
   requestAnimationFrame(frame);
 }
