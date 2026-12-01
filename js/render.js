@@ -152,18 +152,25 @@ function layoutPlay(L, view) {
 
 function layoutSettings(L, view) {
   push(L, 'dim', { x: 0, y: 0, w: L.lw, h: L.lh });
-  const h = 720;
+  const margin = 20;
+  const w = Math.min(920, L.lw - margin * 2);
+  const h = Math.min(620, L.lh - L.top - L.bottom - margin * 2);
   const k = view.sheet ?? 0;
-  const y = L.lh - L.bottom - h + (1 - k) * 800;
-  const sheet = { x: (L.lw - 960) / 2, y, w: 960, h };
+  const restY = Math.max(L.top + margin, L.lh - L.bottom - margin - h);
+  const y = restY + (1 - k) * (h + 40);
+  const sheet = { x: (L.lw - w) / 2, y, w, h };
   L.sheet = sheet;
   push(L, 'block', sheet);
-  L.close = { x: sheet.x + sheet.w - 136, y: sheet.y + 28, w: 104, h: 104 };
+  L.close = { x: sheet.x + sheet.w - 124, y: sheet.y + 22, w: 96, h: 96 };
   push(L, 'close', L.close);
+  const titleH = 118;
+  const rowGap = (h - titleH - 28) / 3;
   L.rows = [];
   for (let i = 0; i < 3; i++) {
-    const row = { x: sheet.x + 48, y: sheet.y + 170 + i * 160, w: sheet.w - 96, h: 130 };
-    const pill = { x: row.x + row.w - 250, y: row.y + 8, w: 250, h: 114 };
+    const row = { x: sheet.x + 32, y: sheet.y + titleH + i * rowGap, w: w - 64, h: rowGap - 12 };
+    const pillW = Math.min(230, row.w * 0.36);
+    const pillH = Math.min(104, row.h);
+    const pill = { x: row.x + row.w - pillW, y: row.y + (row.h - pillH) / 2, w: pillW, h: pillH };
     L.rows.push({ row, pill, id: ['sound', 'music', 'vibration'][i] });
     push(L, L.rows[i].id, pill);
   }
@@ -332,14 +339,6 @@ function drawBoard(ctx, assets, game, L, now) {
       ctx.fill();
     }
   }
-  const glowA = 0.32 + 0.22 * Math.sin(now / 200);
-  for (const g of view.glow) {
-    ctx.fillStyle = `rgba(242, 193, 78, ${glowA})`;
-    const cx = b.cellsX + g.x * b.cell;
-    const cy = b.cellsY + g.y * b.cell;
-    roundRect(ctx, cx + 2, cy + 2, b.cell - 4, b.cell - 4, 8);
-    ctx.fill();
-  }
   for (let y = 0; y < 8; y++) {
     for (let x = 0; x < 8; x++) {
       const cell = game.cells[y * 8 + x];
@@ -347,10 +346,16 @@ function drawBoard(ctx, assets, game, L, now) {
       drawCellCat(ctx, assets, cell, b, x, y, now);
     }
   }
-  for (const g of view.ghost) {
-    const cx = b.cellsX + (g.x + 0.5) * b.cell;
-    const cy = b.cellsY + (g.y + 0.5) * b.cell;
-    drawPart(ctx, assets, g.skin, g.part, cx, cy, b.cell * 0.98, g.rot, view.ghostStrong ? 0.85 : 0.45, null);
+  // Landing cells stay green, underneath the piece being dragged.
+  const landing = new Set(view.ghost.map((g) => `${g.x},${g.y}`));
+  ctx.fillStyle = 'rgba(61, 220, 110, 0.72)';
+  for (const g of view.ghost) fillCell(ctx, b, g.x, g.y);
+  // A line about to clear is drawn over the cats already on the board.
+  const glowA = 0.42 + 0.2 * Math.sin(now / 200);
+  ctx.fillStyle = `rgba(242, 193, 78, ${glowA})`;
+  for (const g of view.glow) {
+    if (landing.has(`${g.x},${g.y}`)) continue;
+    fillCell(ctx, b, g.x, g.y);
   }
 
   ctx.beginPath();
@@ -389,7 +394,7 @@ function drawCellCat(ctx, assets, cell, b, x, y, now) {
   ctx.translate(cx, cy);
   ctx.scale(sx, sy);
   const variant = cell.sleep > 0.5 ? 'grey' : null;
-  drawPart(ctx, assets, cell.skin, cell.part, 0, 0, b.cell * 0.98, cell.rot, 1, variant);
+  drawPart(ctx, assets, cell.skin, cell.part, 0, 0, b.cell + 2, cell.rot, 1, variant);
   ctx.restore();
 }
 
@@ -467,8 +472,12 @@ function drawSettings(ctx, assets, game, L) {
   ];
   rows.forEach((row, i) => {
     const r = L.rows[i];
-    ctx.drawImage(assets.icon(row[0], PAL.muted), r.row.x, r.row.y + 24, 80, 80);
-    text(ctx, row[1], r.row.x + 110, r.row.y + 64, 44, PAL.text, 'left');
+    const icon = Math.min(72, r.row.h - 8);
+    const mid = r.row.y + r.row.h / 2;
+    ctx.drawImage(assets.icon(row[0], PAL.muted), r.row.x, mid - icon / 2, icon, icon);
+    const labelW = r.pill.x - (r.row.x + icon + 28) - 12;
+    const size = fitSize(ctx, row[1], Math.max(80, labelW), Math.min(42, r.row.h * 0.42));
+    text(ctx, row[1], r.row.x + icon + 20, mid, size, PAL.text, 'left');
     const on = row[2];
     const pill = { ...r.pill, label: on ? tr('ON', 'ВКЛ') : tr('OFF', 'ВЫКЛ') };
     drawButton(ctx, pill, on ? PAL.green : PAL.red, textOn(on ? PAL.green : PAL.red), game.view.pressed === row[0] ? 0.94 : 1);
@@ -536,8 +545,14 @@ function drawPiece(ctx, assets, piece, cx, cy, cell, scale, dimmed) {
   for (const seg of piece.segments) {
     const x = cx - w / 2 + (seg.x + 0.5) * cell * scale;
     const y = cy - h / 2 + (seg.y + 0.5) * cell * scale;
-    drawPart(ctx, assets, piece.skin, seg.part, x, y, cell * scale * 0.98, seg.rot, dimmed ? 0.55 : 1, dimmed ? 'dim' : null);
+    drawPart(ctx, assets, piece.skin, seg.part, x, y, cell * scale + 2, seg.rot, dimmed ? 0.55 : 1, dimmed ? 'dim' : null);
   }
+}
+
+function fillCell(ctx, b, x, y) {
+  const pad = Math.max(1, b.cell * 0.04);
+  roundRect(ctx, b.cellsX + x * b.cell + pad, b.cellsY + y * b.cell + pad, b.cell - pad * 2, b.cell - pad * 2, 8);
+  ctx.fill();
 }
 
 function drawPart(ctx, assets, skin, part, x, y, size, rot, alpha, variant) {
