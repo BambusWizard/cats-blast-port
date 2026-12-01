@@ -1,0 +1,22 @@
+@font-face {
+  font-family: Pixellari;
+  src: url("../assets/fonts/Pixellari.ttf") format("truetype");
+  font-display: swap;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #15142b;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}

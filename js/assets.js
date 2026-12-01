@@ -1,0 +1,72 @@
+import { SKINS, PART_FILE } from './skins.js';
+
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(url));
+    img.src = url;
+  });
+}
+
+function tintMultiply(img, rgb) {
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const g = canvas.getContext('2d');
+  g.drawImage(img, 0, 0);
+  const data = g.getImageData(0, 0, canvas.width, canvas.height);
+  const d = data.data;
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = (d[i] * rgb[0]) | 0;
+    d[i + 1] = (d[i + 1] * rgb[1]) | 0;
+    d[i + 2] = (d[i + 2] * rgb[2]) | 0;
+  }
+  g.putImageData(data, 0, 0);
+  return canvas;
+}
+
+function tintSolid(img, color) {
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const g = canvas.getContext('2d');
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = color;
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+export async function loadAssets() {
+  const images = {};
+  const icons = {};
+  const jobs = [];
+  SKINS.forEach((skin, skinIndex) => {
+    PART_FILE.forEach((file, part) => {
+      jobs.push(
+        loadImage(`assets/cats/${skin.id}/${file}.png`).then((img) => {
+          images[`${skinIndex}:${part}`] = img;
+        }),
+      );
+    });
+  });
+  for (const name of ['gear', 'close', 'chevron', 'sound', 'music', 'vibrate', 'crown', 'flame']) {
+    jobs.push(loadImage(`assets/ui/${name}.png`).then((img) => (icons[name] = img)));
+  }
+  await Promise.all(jobs);
+
+  const grey = {};
+  const dim = {};
+  for (const key of Object.keys(images)) {
+    grey[key] = tintMultiply(images[key], [0.42, 0.42, 0.52]);
+    dim[key] = tintMultiply(images[key], [0.45, 0.45, 0.55]);
+  }
+  const tinted = {};
+  function icon(name, color) {
+    const id = `${name}:${color}`;
+    if (!tinted[id]) tinted[id] = tintSolid(icons[name], color);
+    return tinted[id];
+  }
+  return { images, grey, dim, icon };
+}

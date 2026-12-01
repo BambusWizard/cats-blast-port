@@ -1,0 +1,9 @@
+{
+  "name": "cats-blast-port",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve -p 8080",
+    "test": "node js/selftest.js"
+  }
+}
