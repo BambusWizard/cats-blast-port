@@ -38,10 +38,14 @@ function tintSolid(img, color) {
   return canvas;
 }
 
+// 'google' is Material Symbols Rounded, filled (Apache-2.0). 'pixel' is assets/ui.
+export const UI_SET = 'google';
+
 export async function loadAssets() {
   const images = {};
   const icons = {};
   const jobs = [];
+  const uiDir = UI_SET === 'google' ? 'assets/ui/google' : 'assets/ui';
   SKINS.forEach((skin, skinIndex) => {
     PART_FILE.forEach((file, part) => {
       jobs.push(
@@ -52,7 +56,7 @@ export async function loadAssets() {
     });
   });
   for (const name of ['gear', 'close', 'chevron', 'sound', 'music', 'vibrate', 'crown', 'flame']) {
-    jobs.push(loadImage(`assets/ui/${name}.png`).then((img) => (icons[name] = img)));
+    jobs.push(loadImage(`${uiDir}/${name}.png`).then((img) => (icons[name] = img)));
   }
   await Promise.all(jobs);
 
@@ -70,5 +74,5 @@ export async function loadAssets() {
     if (!tinted[id]) tinted[id] = tintSolid(img, color);
     return tinted[id];
   }
-  return { images, grey, dim, icon };
+  return { images, grey, dim, icon, smoothIcons: UI_SET === 'google' };
 }

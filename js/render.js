@@ -99,7 +99,7 @@ function layoutMenu(L, view, game) {
   };
   push(L, 'play', L.play);
   if (view.hasRun) {
-    L.runScore = game.save.run?.score ?? 0;
+    L.play.sub = tr('Score ', 'Счет ') + formatNumber(game.save.run?.score ?? 0);
     L.fresh = { x: cx - 270, y: playY + 190, w: 540, h: 116, label: tr('NEW GAME', 'НОВАЯ ИГРА') };
     push(L, 'new', L.fresh);
   }
@@ -134,7 +134,9 @@ function layoutPlay(L, view) {
   const cell = boardOuter / 8.36;
   const pad = (boardOuter - cell * 8) / 2;
   const blockH = scoreBlock + boardOuter + gap + trayH;
-  let y = headerBottom + Math.max(0, (L.lh - headerBottom - L.bottom - blockH) / 2);
+  const slack = L.lh - headerBottom - L.bottom - blockH;
+  // Phone webviews already inset for Telegram. Keep the score and board up under the buttons.
+  let y = headerBottom + (slack > 80 ? Math.min(28, slack * 0.12) : Math.max(0, slack) / 2);
   L.score = { x: 80, y, w: L.lw - 160, h: scoreBlock * 0.62 };
   L.combo = { x: (L.lw - 560) / 2, y: y + scoreBlock * 0.62, w: 560, h: scoreBlock * 0.38 };
   y += scoreBlock;
@@ -252,17 +254,13 @@ function drawMenu(ctx, assets, game, L, now) {
 
   panel(ctx, L.bestBox.x, L.bestBox.y, L.bestBox.w, L.bestBox.h, PAL.panel, PAL.gold);
   text(ctx, tr('BEST', 'РЕКОРД'), L.lw / 2, L.bestBox.y + 48, 28, PAL.muted, 'center', 6);
-  const crown = assets.icon('crown', PAL.gold);
-  ctx.drawImage(crown, L.lw / 2 - 200, L.bestBox.y + 100, 64, 64);
+  blitIcon(ctx, assets, 'crown', PAL.gold, L.lw / 2 - 200, L.bestBox.y + 100, 64, 64);
   text(ctx, formatNumber(L.bestValue), L.lw / 2 + 30, L.bestBox.y + 132, 80, PAL.text, 'center');
 
   const pulse = 1 + Math.sin(now / 280) * 0.02;
   const pressed = game.view.pressed === 'play';
   drawButton(ctx, L.play, PAL.gold, textOn(PAL.gold), pressed ? 0.94 : pulse);
-  if (L.fresh) {
-    text(ctx, tr('Score ', 'Счет ') + formatNumber(L.runScore), L.lw / 2, L.fresh.y - 36, 32, PAL.muted, 'center');
-    drawButton(ctx, L.fresh, PAL.raised, PAL.text, game.view.pressed === 'new' ? 0.94 : 1);
-  }
+  if (L.fresh) drawButton(ctx, L.fresh, PAL.raised, PAL.text, game.view.pressed === 'new' ? 0.94 : 1);
   if (L.games > 0) {
     const line = tr(
       `Games ${L.games}   ·   Lines ${formatNumber(L.lines)}`,
@@ -290,7 +288,7 @@ function drawPlay(ctx, assets, game, L, now) {
   iconButton(ctx, assets, L.gear, 'gear', PAL.text, view.pressed === 'settings');
   const pillStroke = view.beating ? PAL.gold : PAL.border;
   panel(ctx, L.bestPill.x, L.bestPill.y, L.bestPill.w, L.bestPill.h, PAL.panel, pillStroke);
-  ctx.drawImage(assets.icon('crown', PAL.gold), L.bestPill.x + 24, L.bestPill.y + 18, 64, 64);
+  blitIcon(ctx, assets, 'crown', PAL.gold, L.bestPill.x + 24, L.bestPill.y + 18, 64, 64);
   text(ctx, formatNumber(view.bestNumber || 0), L.bestPill.x + 250, L.bestPill.y + 52, 44, view.beating ? PAL.gold : PAL.text, 'center');
 
   ctx.save();
@@ -306,7 +304,7 @@ function drawPlay(ctx, assets, game, L, now) {
     ctx.save();
     ctx.translate(L.combo.x + L.combo.w / 2, L.combo.y + L.combo.h / 2);
     ctx.scale(comboScale, comboScale);
-    ctx.drawImage(assets.icon('flame', PAL.gold), -250, -24, 48, 48);
+    blitIcon(ctx, assets, 'flame', PAL.gold, -250, -24, 48, 48);
     text(ctx, tr(`COMBO x${view.combo}`, `КОМБО x${view.combo}`), -40, 2, 40, PAL.gold, 'center');
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i < view.comboLeft ? PAL.gold : PAL.raised;
@@ -474,8 +472,7 @@ function drawSettings(ctx, assets, game, L) {
     const r = L.rows[i];
     const icon = Math.min(72, r.row.h - 8);
     const mid = r.row.y + r.row.h / 2;
-    const glyph = assets.icon(row[1], PAL.muted);
-    if (glyph) ctx.drawImage(glyph, r.row.x, mid - icon / 2, icon, icon);
+    blitIcon(ctx, assets, row[1], PAL.muted, r.row.x, mid - icon / 2, icon, icon);
     const labelW = r.pill.x - (r.row.x + icon + 28) - 12;
     const size = fitSize(ctx, row[2], Math.max(80, labelW), Math.min(42, r.row.h * 0.42));
     text(ctx, row[2], r.row.x + icon + 20, mid, size, PAL.text, 'left');
@@ -509,7 +506,7 @@ function drawResults(ctx, assets, game, L, now) {
   res.cx = panelRect.x + panelRect.w / 2;
   res.cy = scoreY;
   text(ctx, formatNumber(res.shown), res.cx, scoreY, 120, PAL.text, 'center');
-  ctx.drawImage(assets.icon('crown', PAL.gold), res.cx - 230, y + 500, 52, 52);
+  blitIcon(ctx, assets, 'crown', PAL.gold, res.cx - 230, y + 500, 52, 52);
   text(ctx, tr('Best ', 'Рекорд ') + formatNumber(res.best), res.cx + 20, y + 526, 40, PAL.gold, 'center');
   const stats = tr(
     `Lines ${res.lines}   ·   Best combo x${res.maxCombo}`,
@@ -578,6 +575,17 @@ function longCat(ctx, assets, skin, left, y, bodies, cell, now, alpha) {
   }
 }
 
+function blitIcon(ctx, assets, name, color, x, y, w, h) {
+  const icon = assets.icon(name, color);
+  if (!icon) return;
+  if (assets.smoothIcons) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+  }
+  ctx.drawImage(icon, x, y, w, h);
+  if (assets.smoothIcons) ctx.imageSmoothingEnabled = false;
+}
+
 function iconButton(ctx, assets, rect, name, color, pressed, rot = 0) {
   const s = pressed ? 0.94 : 1;
   const cx = rect.x + rect.w / 2;
@@ -587,8 +595,7 @@ function iconButton(ctx, assets, rect, name, color, pressed, rot = 0) {
   ctx.scale(s, s);
   panel(ctx, -rect.w / 2, -rect.h / 2, rect.w, rect.h, PAL.panel, PAL.border);
   ctx.rotate(rot);
-  const icon = assets.icon(name, color);
-  if (icon) ctx.drawImage(icon, -36, -36, 72, 72);
+  blitIcon(ctx, assets, name, color, -36, -36, 72, 72);
   ctx.restore();
 }
 
@@ -601,8 +608,13 @@ function drawButton(ctx, rect, fill, labelColor, scale) {
   roundRect(ctx, -rect.w / 2, -rect.h / 2, rect.w, rect.h, 32);
   ctx.fillStyle = fill;
   ctx.fill();
-  const size = fitSize(ctx, rect.label, rect.w - 48, rect.h > 130 ? 64 : 48);
-  text(ctx, rect.label, 0, 2, size, labelColor, 'center');
+  const size = fitSize(ctx, rect.label, rect.w - 48, rect.sub ? 56 : rect.h > 130 ? 64 : 48);
+  text(ctx, rect.label, 0, rect.sub ? -28 : 2, size, labelColor, 'center');
+  if (rect.sub) {
+    ctx.globalAlpha *= 0.72;
+    const subSize = fitSize(ctx, rect.sub, rect.w - 80, 28);
+    text(ctx, rect.sub, 0, 32, subSize, labelColor, 'center');
+  }
   ctx.restore();
 }
 

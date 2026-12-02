@@ -1,0 +1,3 @@
+Material Symbols Rounded, filled.
+Copyright Google. Licensed under the Apache License, Version 2.0.
+https://fonts.google.com/icons
