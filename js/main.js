@@ -5,6 +5,7 @@ import { loadSave, persist } from './save.js';
 import { detectRussian, setRussian } from './i18n.js';
 import { computeLayout, draw, drawLoading, fitCanvas, metrics, pointerPos } from './render.js';
 import { claimDev, cleanNickname, fetchBoard, submitScore } from './board.js';
+import { prepareAds, showRewarded } from './ads.js';
 
 const canvas = document.getElementById('game');
 const nickInput = document.getElementById('nick');
@@ -156,7 +157,9 @@ function reportLaunch() {
 Promise.all([loadAssets(), fontReady])
   .then(([loaded]) => {
     assets = loaded;
+    const localDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname === '::1';
     game = createGame(save, audio, haptic, {
+      dev: localDev,
       nickname: nickname(),
       onProfile() {
         fetchBoard(tg?.initData).then((data) => {
@@ -168,9 +171,10 @@ Promise.all([loadAssets(), fontReady])
           if (data?.top) game.view.board = data.top;
         });
       },
+      showRewarded,
     });
     claimDev(tg?.initData).then((dev) => {
-      if (game) game.view.dev = dev;
+      if (game && dev) game.view.dev = true;
     });
     const photo = tgUser?.photo_url;
     if (photo) {
@@ -181,6 +185,7 @@ Promise.all([loadAssets(), fontReady])
       img.src = photo;
     }
     audio.warm();
+    prepareAds();
     reportLaunch();
   })
   .catch((error) => {

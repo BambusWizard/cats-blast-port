@@ -187,8 +187,9 @@ export function settingsItems(game) {
       id: tool.id,
       icon: tool.icon,
       label: tr(tool.en, tool.ru),
-      kind: 'dev',
-      pill: tr(tool.pillEn, tool.pillRu),
+      kind: tool.toggle ? 'toggle' : 'dev',
+      on: tool.toggle ? !!tool.on(game) : false,
+      pill: tool.toggle ? '' : tr(tool.pillEn, tool.pillRu),
     });
   }
   return items;
@@ -250,7 +251,7 @@ function layoutResults(L, view) {
       y: panel.y + h - 430,
       w: w - 140,
       h: 124,
-      label: tr('REVIVE', 'ПРОДОЛЖИТЬ'),
+      label: view.adBusy ? '...' : tr('WATCH AD', 'СМОТРЕТЬ'),
     };
     if (view.results.done) push(L, 'revive', L.resultButtons.revive);
   }

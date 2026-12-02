@@ -66,7 +66,7 @@ class Game {
       frame: 'border',
       bestFlash: 0,
       nickname: hooks.nickname || 'Cat',
-      dev: false,
+      dev: !!hooks.dev,
       avatar: null,
       board: null,
     };
@@ -690,7 +690,26 @@ class Game {
   }
 
   revive(layout) {
-    if (!this.run || this.run.revives > 0) return;
+    if (!this.run || this.run.revives > 0 || this.view.adBusy) return;
+    const grant = () => {
+      if (!this.run || this.run.revives > 0 || !this.over) return;
+      this.grantRevive(layout);
+    };
+    const ask = this.hooks.showRewarded;
+    if (!ask) {
+      grant();
+      return;
+    }
+    this.view.adBusy = true;
+    ask().then((ok) => {
+      this.view.adBusy = false;
+      if (ok) grant();
+    }).catch(() => {
+      this.view.adBusy = false;
+    });
+  }
+
+  grantRevive(layout) {
     this.run.revives++;
     this.over = false;
     this.view.results = null;

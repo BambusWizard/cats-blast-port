@@ -1,5 +1,5 @@
-// Extra settings rows. They render only after the server confirms this Telegram account.
-// Push another object here to add a tool: id, icon, labels, and run(game, layout).
+// Extra settings rows. They render for the signed developer account, and on localhost.
+// Push another object here to add a tool. Set toggle and on(game) for an on/off row.
 
 import { SIZE } from './bits.js';
 

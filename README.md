@@ -18,10 +18,12 @@ Opens a static server on port 8080. The page is one canvas; it also runs in a de
 
 Host this folder on HTTPS. In BotFather, set the menu button or `setWebApp` URL to that address. The page calls `Telegram.WebApp.ready()`, `expand()` and `disableVerticalSwipes()`, and uses Telegram haptics when the app is open inside Telegram.
 
-Language follows the Telegram user (`ru`, `uk`, `be` → Russian) and otherwise the browser. There is no ad SDK here: the one revive per run is granted directly.
+Language follows the Telegram user (`ru`, `uk`, `be` → Russian) and otherwise the browser. One continue per run plays an AdsGram rewarded ad (`js/ads.js`) and is granted only after the video finishes.
 
 The run is saved in `localStorage` after every move.
 
 ## Credit
 
 Music: "Snowy Village" by Louswan (OpenGameArt, CC-BY 3.0).
+
+The game itself is proprietary. See `LICENSE`.
