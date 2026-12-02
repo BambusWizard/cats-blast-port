@@ -1,6 +1,6 @@
 // Scores only. The Telegram photo stays in the page and is never sent.
 
-const ROOT = 'https://cats-blast.bambuswizard.workers.dev';
+const ROOT = 'https://cats-blast-stats.pages.dev';
 
 export function cleanNickname(name) {
   const text = String(name || '')

@@ -145,7 +145,7 @@ function commitNick() {
 function reportLaunch() {
   const initData = tg?.initData;
   if (!initData) return;
-  fetch('https://cats-blast.bambuswizard.workers.dev/launch', {
+  fetch('https://cats-blast-stats.pages.dev/launch', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ initData }),
