@@ -1,6 +1,7 @@
 // Canvas presentation. Logical space is 1080 wide; height follows a tall phone and letterboxes on a wide window.
 
 import { dragCenter } from './game.js';
+import { devTools } from './dev.js';
 import { tr, formatNumber } from './i18n.js';
 import { easeOutCubic, easeOutBack, clamp01 } from './math.js';
 
@@ -76,7 +77,7 @@ export function computeLayout(game, m) {
   const layout = { lw: m.lw, lh: m.lh, top: m.top, bottom: m.bottom, hits: [] };
   if (view.mode === 'play') layoutPlay(layout, view);
   else layoutMenu(layout, view, game);
-  if (view.overlay === 'settings') layoutSettings(layout, view);
+  if (view.overlay === 'settings') layoutSettings(layout, game);
   if (view.overlay === 'profile') layoutProfile(layout);
   if (view.overlay === 'results' && view.results) layoutResults(layout, view);
   return layout;
@@ -174,12 +175,34 @@ function layoutProfile(L) {
   L.boardList = { x: sheet.x + 36, y: listTop, w: w - 72, h: room };
 }
 
-function layoutSettings(L, view) {
+export function settingsItems(game) {
+  const items = [
+    { id: 'sound', icon: 'sound', label: tr('Sound', 'Звук'), kind: 'toggle', on: game.save.sound },
+    { id: 'music', icon: 'music', label: tr('Music', 'Музыка'), kind: 'toggle', on: game.save.music },
+    { id: 'vibration', icon: 'vibrate', label: tr('Vibration', 'Вибрация'), kind: 'toggle', on: game.save.vibration },
+  ];
+  if (!game.view.dev) return items;
+  for (const tool of devTools) {
+    items.push({
+      id: tool.id,
+      icon: tool.icon,
+      label: tr(tool.en, tool.ru),
+      kind: 'dev',
+      pill: tr(tool.pillEn, tool.pillRu),
+    });
+  }
+  return items;
+}
+
+function layoutSettings(L, game) {
   push(L, 'dim', { x: 0, y: 0, w: L.lw, h: L.lh });
   const margin = 20;
+  const items = settingsItems(game);
   const w = Math.min(920, L.lw - margin * 2);
-  const h = Math.min(620, L.lh - L.top - L.bottom - margin * 2);
-  const k = view.sheet ?? 0;
+  const titleH = 118;
+  const rowH = items.length > 3 ? 112 : 156;
+  const h = Math.min(L.lh - L.top - L.bottom - margin * 2, titleH + 28 + items.length * rowH);
+  const k = game.view.sheet ?? 0;
   const restY = Math.max(L.top + margin, L.lh - L.bottom - margin - h);
   const y = restY + (1 - k) * (h + 40);
   const sheet = { x: (L.lw - w) / 2, y, w, h };
@@ -187,17 +210,15 @@ function layoutSettings(L, view) {
   push(L, 'block', sheet);
   L.close = { x: sheet.x + sheet.w - 124, y: sheet.y + 22, w: 96, h: 96 };
   push(L, 'close', L.close);
-  const titleH = 118;
-  const rowGap = (h - titleH - 28) / 3;
-  L.rows = [];
-  for (let i = 0; i < 3; i++) {
+  const rowGap = (h - titleH - 28) / items.length;
+  L.rows = items.map((item, i) => {
     const row = { x: sheet.x + 32, y: sheet.y + titleH + i * rowGap, w: w - 64, h: rowGap - 12 };
     const pillW = Math.min(230, row.w * 0.36);
     const pillH = Math.min(104, row.h);
     const pill = { x: row.x + row.w - pillW, y: row.y + (row.h - pillH) / 2, w: pillW, h: pillH };
-    L.rows.push({ row, pill, id: ['sound', 'music', 'vibration'][i] });
-    push(L, L.rows[i].id, pill);
-  }
+    push(L, item.id, pill);
+    return { row, pill, item };
+  });
 }
 
 function layoutResults(L, view) {
@@ -549,23 +570,19 @@ function drawSettings(ctx, assets, game, L) {
   panel(ctx, sheet.x, sheet.y, sheet.w, sheet.h, PAL.panel, PAL.border);
   text(ctx, tr('SETTINGS', 'НАСТРОЙКИ'), sheet.x + sheet.w / 2, sheet.y + 70, 56, PAL.text, 'center');
   iconButton(ctx, assets, L.close, 'close', PAL.text, game.view.pressed === 'close');
-  const rows = [
-    ['sound', 'sound', tr('Sound', 'Звук'), game.save.sound],
-    ['music', 'music', tr('Music', 'Музыка'), game.save.music],
-    ['vibration', 'vibrate', tr('Vibration', 'Вибрация'), game.save.vibration],
-  ];
-  rows.forEach((row, i) => {
-    const r = L.rows[i];
+  for (const r of L.rows) {
+    const item = r.item;
     const icon = Math.min(72, r.row.h - 8);
     const mid = r.row.y + r.row.h / 2;
-    blitIcon(ctx, assets, row[1], PAL.muted, r.row.x, mid - icon / 2, icon, icon);
+    blitIcon(ctx, assets, item.icon, PAL.muted, r.row.x, mid - icon / 2, icon, icon);
     const labelW = r.pill.x - (r.row.x + icon + 28) - 12;
-    const size = fitSize(ctx, row[2], Math.max(80, labelW), Math.min(42, r.row.h * 0.42));
-    text(ctx, row[2], r.row.x + icon + 20, mid, size, PAL.text, 'left');
-    const on = row[3];
-    const pill = { ...r.pill, label: on ? tr('ON', 'ВКЛ') : tr('OFF', 'ВЫКЛ') };
-    drawButton(ctx, pill, on ? PAL.green : PAL.red, textOn(on ? PAL.green : PAL.red), game.view.pressed === row[0] ? 0.94 : 1);
-  });
+    const size = fitSize(ctx, item.label, Math.max(80, labelW), Math.min(42, r.row.h * 0.42));
+    text(ctx, item.label, r.row.x + icon + 20, mid, size, PAL.text, 'left');
+    const on = item.kind === 'toggle' && item.on;
+    const pill = { ...r.pill, label: item.kind === 'dev' ? item.pill : on ? tr('ON', 'ВКЛ') : tr('OFF', 'ВЫКЛ') };
+    const fill = item.kind === 'dev' ? PAL.gold : on ? PAL.green : PAL.red;
+    drawButton(ctx, pill, fill, textOn(fill), game.view.pressed === item.id ? 0.94 : 1);
+  }
 }
 
 function drawResults(ctx, assets, game, L, now) {

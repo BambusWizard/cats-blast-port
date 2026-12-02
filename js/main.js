@@ -4,7 +4,7 @@ import { createAudio } from './audio.js';
 import { loadSave, persist } from './save.js';
 import { detectRussian, setRussian } from './i18n.js';
 import { computeLayout, draw, drawLoading, fitCanvas, metrics, pointerPos } from './render.js';
-import { cleanNickname, fetchBoard, submitScore } from './board.js';
+import { claimDev, cleanNickname, fetchBoard, submitScore } from './board.js';
 
 const canvas = document.getElementById('game');
 const nickInput = document.getElementById('nick');
@@ -168,6 +168,9 @@ Promise.all([loadAssets(), fontReady])
           if (data?.top) game.view.board = data.top;
         });
       },
+    });
+    claimDev(tg?.initData).then((dev) => {
+      if (game) game.view.dev = dev;
     });
     const photo = tgUser?.photo_url;
     if (photo) {

@@ -6,6 +6,7 @@ import { getShape } from './shapes.js';
 import { PieceDirector, createDirectorState } from './director.js';
 import { scoreMove, ComboWindow, MercyHealth, PointsPerCell } from './balance.js';
 import { profileOf, reportSkill } from './skill.js';
+import { devTools } from './dev.js';
 import { segmentsForShape } from './cats.js';
 import { SKINS } from './skins.js';
 import { persist as writeSave } from './save.js';
@@ -65,6 +66,7 @@ class Game {
       frame: 'border',
       bestFlash: 0,
       nickname: hooks.nickname || 'Cat',
+      dev: false,
       avatar: null,
       board: null,
     };
@@ -244,6 +246,7 @@ class Game {
     else if (hit === 'sound') this.toggle('sound');
     else if (hit === 'music') this.toggle('music');
     else if (hit === 'vibration') this.toggle('vibration');
+    else if (this.view.dev) devTools.find((tool) => tool.id === hit)?.run(this, layout);
     else if (hit === 'play') this.playFromMenu();
     else if (hit === 'new') this.newFromMenu();
     else if (hit === 'back') this.goHome();

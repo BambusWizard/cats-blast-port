@@ -28,3 +28,8 @@ export function submitScore(initData, nickname, score) {
 export function fetchBoard(initData) {
   return post('/board', { initData: initData || '' }).catch(() => null);
 }
+
+export function claimDev(initData) {
+  if (!initData) return Promise.resolve(false);
+  return post('/dev', { initData }).then((data) => data?.dev === true).catch(() => false);
+}

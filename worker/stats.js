@@ -1,5 +1,5 @@
 // Paste this into the cats-blast Worker (Edit code) and deploy.
-// Bindings: STATS (KV), BOT_TOKEN (secret), SUMMARY_SECRET (secret).
+// Bindings: STATS (KV), BOT_TOKEN (secret), SUMMARY_SECRET (secret), DEV_ID (secret).
 
 function cors() {
   return {
@@ -150,6 +150,27 @@ async function board(request, env) {
   return Response.json(showBoard(top, me), { headers: cors() });
 }
 
+function sameId(a, b) {
+  const left = String(a ?? '');
+  const right = String(b ?? '');
+  const len = Math.max(left.length, right.length);
+  let diff = left.length ^ right.length;
+  for (let i = 0; i < len; i++) diff |= (left.charCodeAt(i) || 0) ^ (right.charCodeAt(i) || 0);
+  return diff === 0 && left.length > 0;
+}
+
+async function dev(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return new Response(null, { status: 400, headers: cors() });
+  }
+  const user = await player(body?.initData, env.BOT_TOKEN);
+  if (!user || !sameId(user.id, env.DEV_ID)) return new Response(null, { status: 403, headers: cors() });
+  return Response.json({ dev: true }, { headers: cors() });
+}
+
 async function summary(request, env) {
   const url = new URL(request.url);
   if (!env.SUMMARY_SECRET || url.searchParams.get('key') !== env.SUMMARY_SECRET) {
@@ -181,6 +202,7 @@ export default {
     if (url.pathname === '/launch' && request.method === 'POST') return launch(request, env);
     if (url.pathname === '/score' && request.method === 'POST') return score(request, env);
     if (url.pathname === '/board') return board(request, env);
+    if (url.pathname === '/dev' && request.method === 'POST') return dev(request, env);
     if (url.pathname === '/summary') return summary(request, env);
     return new Response('not found', { status: 404 });
   },
