@@ -241,12 +241,13 @@ class Game {
     }
     if (hit === 'block') return;
     this.audio.play('click');
+    const tool = this.view.dev ? devTools.find((item) => item.id === hit) : null;
     if (hit === 'settings') this.openSettings();
     else if (hit === 'profile') this.openProfile();
     else if (hit === 'sound') this.toggle('sound');
     else if (hit === 'music') this.toggle('music');
     else if (hit === 'vibration') this.toggle('vibration');
-    else if (this.view.dev) devTools.find((tool) => tool.id === hit)?.run(this, layout);
+    else if (tool) tool.run(this, layout);
     else if (hit === 'play') this.playFromMenu();
     else if (hit === 'new') this.newFromMenu();
     else if (hit === 'back') this.goHome();
