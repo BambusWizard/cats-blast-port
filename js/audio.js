@@ -15,85 +15,118 @@ const SETS = {
   sleep: { files: ['tick.wav'], volume: 0.5, pitch: [1, 1] },
 };
 
-export async function createAudio(save) {
+function fetchBytes(url) {
+  return fetch(url)
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .catch(() => null);
+}
+
+function decodeWithin(ctx, data, ms) {
+  if (!data) return Promise.resolve(null);
+  return Promise.race([
+    ctx.decodeAudioData(data.slice(0)).catch(() => null),
+    new Promise((resolve) => setTimeout(() => resolve(null), ms)),
+  ]);
+}
+
+// Returns immediately. Phones keep AudioContext suspended until a tap, and
+// decodeAudioData on that state can fail to ever finish, which used to pin the loading screen.
+export function createAudio(save) {
   const ctx = new AudioContext();
   const buffers = {};
-  await Promise.all(
-    Object.entries(SETS).map(async ([name, set]) => {
-      buffers[name] = [];
-      for (const file of set.files) {
-        try {
-          const res = await fetch(`assets/sfx/${file}`);
-          const data = await res.arrayBuffer();
-          buffers[name].push(await ctx.decodeAudioData(data.slice(0)));
-        } catch {
-          /* skip a clip the browser cannot decode */
-        }
-      }
-    }),
-  );
+  let clips = null;
+  let musicBytes = null;
 
-  let music = null;
-  let musicGain = null;
-  try {
-    const res = await fetch('assets/music/snowy.ogg');
-    const data = await res.arrayBuffer();
-    const buf = await ctx.decodeAudioData(data.slice(0));
-    musicGain = ctx.createGain();
-    musicGain.gain.value = save.music ? 0.45 : 0;
-    musicGain.connect(ctx.destination);
-    const start = () => {
-      if (!music) return;
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.loop = true;
-      src.connect(musicGain);
-      src.start();
-      music.current = src;
-    };
-    music = { buf, current: null, start };
-  } catch {
-    music = null;
+  function warm() {
+    if (clips) return;
+    clips = Promise.all(
+      Object.entries(SETS).map(async ([name, set]) => {
+        const bytes = [];
+        for (const file of set.files) bytes.push(await fetchBytes(`assets/sfx/${file}`));
+        return [name, bytes];
+      }),
+    );
+    musicBytes = fetchBytes('assets/music/snowy.ogg');
   }
 
-  let started = false;
+  let musicGain = null;
+  let musicBuf = null;
+  let musicOn = false;
+  let decodeJob = null;
+
+  function startMusic() {
+    if (!musicBuf || musicOn || !save.music) return;
+    if (!musicGain) {
+      musicGain = ctx.createGain();
+      musicGain.connect(ctx.destination);
+    }
+    musicGain.gain.value = 0.45;
+    const src = ctx.createBufferSource();
+    src.buffer = musicBuf;
+    src.loop = true;
+    src.connect(musicGain);
+    src.start();
+    musicOn = true;
+  }
+
+  function beginDecode() {
+    warm();
+    if (decodeJob || ctx.state !== 'running') return;
+    decodeJob = (async () => {
+      const loaded = await clips;
+      await Promise.all(
+        loaded.map(async ([name, list]) => {
+          const decoded = [];
+          for (const data of list) {
+            const buf = await decodeWithin(ctx, data, 4000);
+            if (buf) decoded.push(buf);
+          }
+          buffers[name] = decoded;
+        }),
+      );
+      if (!musicBuf) musicBuf = await decodeWithin(ctx, await musicBytes, 8000);
+      startMusic();
+    })().catch(() => {
+      decodeJob = null;
+    });
+  }
 
   function play(name, pitch = 1, volume = 1) {
-    if (!save.sound) return;
-    const clips = buffers[name];
+    if (!save.sound || ctx.state !== 'running') return;
+    const ready = buffers[name];
     const set = SETS[name];
-    if (!clips?.length || !set) return;
-    const clip = clips[(Math.random() * clips.length) | 0];
+    if (!ready?.length || !set) return;
+    const clip = ready[(Math.random() * ready.length) | 0];
     const span = set.pitch[1] - set.pitch[0];
     const rate = pitch * (set.pitch[0] + Math.random() * span);
-    const src = ctx.createBufferSource();
-    src.buffer = clip;
-    src.playbackRate.value = rate;
-    const gain = ctx.createGain();
-    gain.gain.value = set.volume * volume;
-    src.connect(gain);
-    gain.connect(ctx.destination);
-    src.start();
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = clip;
+      src.playbackRate.value = rate;
+      const gain = ctx.createGain();
+      gain.gain.value = set.volume * volume;
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+    } catch {
+      /* a clip that is still detaching */
+    }
   }
 
   return {
     play,
+    warm,
     unlock() {
-      ctx.resume();
-      if (!started && music && save.music) {
-        started = true;
-        music.start();
-      }
+      ctx.resume().then(() => beginDecode());
     },
     setMusic(on) {
       save.music = on;
-      if (!musicGain) return;
-      musicGain.gain.value = on ? 0.45 : 0;
-      if (on && !started) {
-        started = true;
-        ctx.resume();
-        music.start();
+      if (!musicGain) {
+        if (on) ctx.resume().then(() => beginDecode());
+        return;
       }
+      musicGain.gain.value = on ? 0.45 : 0;
+      if (on) startMusic();
     },
   };
 }

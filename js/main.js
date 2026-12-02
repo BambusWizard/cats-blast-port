@@ -92,12 +92,22 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', () => game?.flush());
 
-const fontReady = document.fonts?.load ? document.fonts.load('16px Pixellari').catch(() => {}) : Promise.resolve();
-Promise.all([loadAssets(), createAudio(save), fontReady])
-  .then(([loaded, sound]) => {
+const fontReady = document.fonts?.load
+  ? Promise.race([
+      document.fonts.load('16px Pixellari').catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ])
+  : Promise.resolve();
+try {
+  audio = createAudio(save);
+} catch {
+  audio = { play() {}, unlock() {}, setMusic() {}, warm() {} };
+}
+Promise.all([loadAssets(), fontReady])
+  .then(([loaded]) => {
     assets = loaded;
-    audio = sound;
     game = createGame(save, audio, haptic);
+    audio.warm();
   })
   .catch((error) => {
     bootError = error?.message || String(error);

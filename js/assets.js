@@ -1,10 +1,15 @@
 import { SKINS, PART_FILE } from './skins.js';
 
 function loadImage(url) {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(url));
+    const finish = (value) => {
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(null), 8000);
+    img.onload = () => finish(img);
+    img.onerror = () => finish(null);
     img.src = url;
   });
 }
@@ -50,13 +55,15 @@ export async function loadAssets() {
     PART_FILE.forEach((file, part) => {
       jobs.push(
         loadImage(`assets/cats/${skin.id}/${file}.png`).then((img) => {
-          images[`${skinIndex}:${part}`] = img;
+          if (img) images[`${skinIndex}:${part}`] = img;
         }),
       );
     });
   });
   for (const name of ['gear', 'close', 'chevron', 'sound', 'music', 'vibrate', 'crown', 'flame']) {
-    jobs.push(loadImage(`${uiDir}/${name}.png`).then((img) => (icons[name] = img)));
+    jobs.push(loadImage(`${uiDir}/${name}.png`).then((img) => {
+      if (img) icons[name] = img;
+    }));
   }
   await Promise.all(jobs);
 
