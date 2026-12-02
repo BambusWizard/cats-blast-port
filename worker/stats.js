@@ -177,6 +177,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors() });
+    if (url.pathname === '/') return new Response('cats-blast is up', { headers: { 'content-type': 'text/plain;charset=UTF-8' } });
     if (url.pathname === '/launch' && request.method === 'POST') return launch(request, env);
     if (url.pathname === '/score' && request.method === 'POST') return score(request, env);
     if (url.pathname === '/board') return board(request, env);
