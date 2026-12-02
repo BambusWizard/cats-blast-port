@@ -77,6 +77,7 @@ export function computeLayout(game, m) {
   if (view.mode === 'play') layoutPlay(layout, view);
   else layoutMenu(layout, view, game);
   if (view.overlay === 'settings') layoutSettings(layout, view);
+  if (view.overlay === 'profile') layoutProfile(layout);
   if (view.overlay === 'results' && view.results) layoutResults(layout, view);
   return layout;
 }
@@ -84,7 +85,11 @@ export function computeLayout(game, m) {
 function layoutMenu(L, view, game) {
   const cx = L.lw / 2;
   L.gear = { x: L.lw - 152, y: L.top, w: 112, h: 112 };
-  push(L, 'settings', L.gear);
+  L.profile = { x: 36, y: L.top, w: 390, h: 112 };
+  if (!view.overlay) {
+    push(L, 'settings', L.gear);
+    push(L, 'profile', L.profile);
+  }
   L.logoY = L.top + 210;
   L.titleY = L.logoY + 250;
   L.subY = L.titleY + 100;
@@ -150,6 +155,23 @@ function layoutPlay(L, view) {
     L.tray.slots.push(slot);
     if (!view.overlay) push(L, `tray-${i}`, slot);
   }
+}
+
+function layoutProfile(L) {
+  push(L, 'dim', { x: 0, y: 0, w: L.lw, h: L.lh });
+  const margin = 20;
+  const w = Math.min(920, L.lw - margin * 2);
+  const h = Math.min(1180, L.lh - L.top - L.bottom - margin * 2);
+  const sheet = { x: (L.lw - w) / 2, y: Math.max(L.top + margin, (L.lh - h) / 2), w, h };
+  L.profileSheet = sheet;
+  push(L, 'block', sheet);
+  L.close = { x: sheet.x + sheet.w - 124, y: sheet.y + 22, w: 96, h: 96 };
+  push(L, 'close', L.close);
+  L.nickField = { x: sheet.x + 188, y: sheet.y + 156, w: w - 236, h: 84 };
+  const listTop = sheet.y + 290;
+  const room = sheet.y + h - 36 - listTop;
+  L.boardRows = Math.max(4, Math.min(12, Math.floor(room / 64)));
+  L.boardList = { x: sheet.x + 36, y: listTop, w: w - 72, h: room };
 }
 
 function layoutSettings(L, view) {
@@ -237,6 +259,7 @@ export function draw(ctx, assets, game, layout, now) {
   }
   ctx.globalAlpha = 1;
   if (view.overlay === 'settings') drawSettings(ctx, assets, game, layout, now);
+  if (view.overlay === 'profile') drawProfile(ctx, assets, game, layout);
   if (view.overlay === 'results' && view.results) drawResults(ctx, assets, game, layout, now);
 }
 
@@ -269,6 +292,7 @@ function drawMenu(ctx, assets, game, L, now) {
     text(ctx, line, L.lw / 2, L.lh - L.bottom - 80, 28, PAL.muted, 'center');
   }
   text(ctx, tr('Music: Snowy Village — Louswan', 'Музыка: Snowy Village — Louswan'), L.lw / 2, L.creditY, 22, PAL.muted, 'center');
+  drawProfileChip(ctx, game.view, L.profile, game.view.pressed === 'profile');
   iconButton(ctx, assets, L.gear, 'gear', PAL.text, game.view.pressed === 'settings');
 
   if (L.lh > 1700) {
@@ -453,6 +477,68 @@ function drawBanners(ctx, view, L, now) {
     ctx.restore();
   }
   ctx.globalAlpha = 1;
+}
+
+function drawAvatar(ctx, view, x, y, size) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+  ctx.clip();
+  if (view.avatar) {
+    ctx.drawImage(view.avatar, x, y, size, size);
+  } else {
+    ctx.fillStyle = PAL.raised;
+    ctx.fillRect(x, y, size, size);
+    text(ctx, (view.nickname || 'C').slice(0, 1).toUpperCase(), x + size / 2, y + size / 2 + 2, size * 0.42, PAL.text, 'center');
+  }
+  ctx.restore();
+}
+
+function drawProfileChip(ctx, view, rect, pressed) {
+  const s = pressed ? 0.94 : 1;
+  ctx.save();
+  ctx.translate(rect.x + rect.w / 2, rect.y + rect.h / 2);
+  ctx.scale(s, s);
+  panel(ctx, -rect.w / 2, -rect.h / 2, rect.w, rect.h, PAL.panel, PAL.border);
+  drawAvatar(ctx, view, -rect.w / 2 + 16, -rect.h / 2 + 16, 80);
+  const labelW = rect.w - 128;
+  const size = fitSize(ctx, view.nickname || 'Cat', labelW, 32);
+  text(ctx, view.nickname || 'Cat', -rect.w / 2 + 112, 2, size, PAL.text, 'left');
+  ctx.restore();
+}
+
+function drawProfile(ctx, assets, game, L) {
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+  ctx.fillRect(0, 0, L.lw, L.lh);
+  const sheet = L.profileSheet;
+  panel(ctx, sheet.x, sheet.y, sheet.w, sheet.h, PAL.panel, PAL.border);
+  text(ctx, tr('LEADERBOARD', 'РЕЙТИНГ'), sheet.x + sheet.w / 2, sheet.y + 70, 52, PAL.text, 'center');
+  iconButton(ctx, assets, L.close, 'close', PAL.text, game.view.pressed === 'close');
+  drawAvatar(ctx, game.view, sheet.x + 48, sheet.y + 140, 96);
+  const field = L.nickField;
+  roundRect(ctx, field.x, field.y, field.w, field.h, 16);
+  ctx.fillStyle = PAL.raised;
+  ctx.fill();
+
+  const rows = game.view.board;
+  const list = L.boardList;
+  if (!rows) {
+    text(ctx, '...', list.x + list.w / 2, list.y + 48, 32, PAL.muted, 'center');
+    return;
+  }
+  if (!rows.length) {
+    text(ctx, tr('No scores yet', 'Пока пусто'), list.x + list.w / 2, list.y + 48, 32, PAL.muted, 'center');
+    return;
+  }
+  const rowH = list.h / L.boardRows;
+  rows.slice(0, L.boardRows).forEach((row, i) => {
+    const y = list.y + i * rowH + rowH / 2;
+    const color = row.me ? PAL.gold : PAL.text;
+    text(ctx, String(row.rank), list.x + 28, y, 28, color, 'left');
+    const nameSize = fitSize(ctx, row.nickname, list.w - 280, 32);
+    text(ctx, row.nickname, list.x + 90, y, nameSize, color, 'left');
+    text(ctx, formatNumber(row.score), list.x + list.w - 12, y, 32, color, 'right');
+  });
 }
 
 function drawSettings(ctx, assets, game, L) {

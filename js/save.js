@@ -15,6 +15,7 @@ export function freshSave() {
     sound: true,
     music: true,
     vibration: true,
+    nickname: '',
     run: null,
   };
 }

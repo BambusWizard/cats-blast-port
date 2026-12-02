@@ -17,17 +17,18 @@ function emptyCell() {
   return { id: -1, skin: 0, part: 0, rot: 0, sleep: 0, landAt: 0, hopAt: 0 };
 }
 
-export function createGame(save, audio, haptic) {
-  const game = new Game(save, audio, haptic);
+export function createGame(save, audio, haptic, hooks = {}) {
+  const game = new Game(save, audio, haptic, hooks);
   game.showMenu();
   return game;
 }
 
 class Game {
-  constructor(save, audio, haptic) {
+  constructor(save, audio, haptic, hooks = {}) {
     this.save = save;
     this.audio = audio;
     this.haptic = haptic;
+    this.hooks = hooks;
     this.board = new Board();
     this.director = new PieceDirector();
     this.cells = Array.from({ length: SIZE * SIZE }, emptyCell);
@@ -63,6 +64,9 @@ class Game {
       danger: false,
       frame: 'border',
       bestFlash: 0,
+      nickname: hooks.nickname || 'Cat',
+      avatar: null,
+      board: null,
     };
   }
 
@@ -228,14 +232,15 @@ class Game {
   }
 
   activate(layout, hit) {
-    if (hit === 'dim') {
-      this.closeSettings();
+    if (hit === 'dim' || hit === 'close') {
+      if (this.view.overlay === 'profile') this.closeProfile();
+      else this.closeSettings();
       return;
     }
     if (hit === 'block') return;
     this.audio.play('click');
     if (hit === 'settings') this.openSettings();
-    else if (hit === 'close') this.closeSettings();
+    else if (hit === 'profile') this.openProfile();
     else if (hit === 'sound') this.toggle('sound');
     else if (hit === 'music') this.toggle('music');
     else if (hit === 'vibration') this.toggle('vibration');
@@ -269,6 +274,20 @@ class Game {
 
   closeSettings() {
     this.view.settingsOpen = false;
+    this.audio.play('close');
+  }
+
+  openProfile() {
+    this.view.settingsOpen = false;
+    this.view.overlay = 'profile';
+    this.view.board = null;
+    this.audio.play('open');
+    this.hooks.onProfile?.();
+  }
+
+  closeProfile() {
+    if (this.view.overlay !== 'profile') return;
+    this.view.overlay = null;
     this.audio.play('close');
   }
 
@@ -724,9 +743,11 @@ class Game {
     this.save.totalLines += this.run.lines;
     this.save.bestCombo = Math.max(this.save.bestCombo, this.run.maxCombo);
     if (newBest) this.save.best = this.run.score;
+    const finished = this.run.score;
     this.save.run = null;
     this.run = null;
     this.persist();
+    this.hooks.onScore?.(finished);
   }
 
   capture() {

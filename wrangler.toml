@@ -1,0 +1,16 @@
+name = "cats-blast"
+main = "worker/stats.js"
+compatibility_date = "2026-12-02"
+account_id = "ac19907c94b5b874b69f4336fac3584f"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+
+[[kv_namespaces]]
+binding = "STATS"
+id = "280db3496001499b8e7dfbb0248f5b2e"

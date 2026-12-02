@@ -1,20 +1,26 @@
 import { createGame } from './game.js';
 import { loadAssets } from './assets.js';
 import { createAudio } from './audio.js';
-import { loadSave } from './save.js';
+import { loadSave, persist } from './save.js';
 import { detectRussian, setRussian } from './i18n.js';
 import { computeLayout, draw, drawLoading, fitCanvas, metrics, pointerPos } from './render.js';
+import { cleanNickname, fetchBoard, submitScore } from './board.js';
 
 const canvas = document.getElementById('game');
-const save = loadSave();
-setRussian(detectRussian());
-
+const nickInput = document.getElementById('nick');
 const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();
 tg?.disableVerticalSwipes?.();
 tg?.setHeaderColor?.('#15142b');
 tg?.setBackgroundColor?.('#15142b');
+const save = loadSave();
+setRussian(detectRussian());
+const tgUser = tg?.initDataUnsafe?.user || null;
+
+function nickname() {
+  return cleanNickname(save.nickname || tgUser?.first_name || tgUser?.username || 'Cat');
+}
 
 let game = null;
 let audio = null;
@@ -54,6 +60,7 @@ function frame(now) {
       else tg?.disableClosingConfirmation?.();
       const layout = computeLayout(game, m);
       draw(ctx, assets, game, layout, now);
+      placeNick(layout, m);
     } catch (error) {
       console.error(error);
     }
@@ -86,6 +93,11 @@ canvas.addEventListener('pointercancel', (e) => {
   withLayout(e, (layout, p) => game.onUp(layout, p, e.pointerId));
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+nickInput.addEventListener('change', commitNick);
+nickInput.addEventListener('blur', commitNick);
+nickInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') nickInput.blur();
+});
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) game?.flush();
@@ -103,11 +115,70 @@ try {
 } catch {
   audio = { play() {}, unlock() {}, setMusic() {}, warm() {} };
 }
+function placeNick(layout, m) {
+  const field = layout.nickField;
+  const open = game?.view.overlay === 'profile' && field;
+  if (!open) {
+    nickInput.style.display = 'none';
+    return;
+  }
+  nickInput.style.display = 'block';
+  nickInput.style.left = `${m.ox + field.x * m.scale}px`;
+  nickInput.style.top = `${m.oy + field.y * m.scale}px`;
+  nickInput.style.width = `${field.w * m.scale}px`;
+  nickInput.style.height = `${field.h * m.scale}px`;
+  nickInput.style.fontSize = `${32 * m.scale}px`;
+  if (document.activeElement !== nickInput && nickInput.value !== game.view.nickname) nickInput.value = game.view.nickname;
+}
+
+function commitNick() {
+  const next = cleanNickname(nickInput.value);
+  save.nickname = next;
+  persist(save);
+  if (game) game.view.nickname = next;
+  nickInput.value = next;
+  submitScore(tg?.initData, next, save.best || 0).then((data) => {
+    if (data?.top && game) game.view.board = data.top;
+  });
+}
+
+function reportLaunch() {
+  const initData = tg?.initData;
+  if (!initData) return;
+  fetch('https://cats-blast.bambuswizard.workers.dev/launch', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ initData }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 Promise.all([loadAssets(), fontReady])
   .then(([loaded]) => {
     assets = loaded;
-    game = createGame(save, audio, haptic);
+    game = createGame(save, audio, haptic, {
+      nickname: nickname(),
+      onProfile() {
+        fetchBoard(tg?.initData).then((data) => {
+          if (data?.top && game?.view.overlay === 'profile') game.view.board = data.top;
+        });
+      },
+      onScore(score) {
+        submitScore(tg?.initData, game.view.nickname, score).then((data) => {
+          if (data?.top) game.view.board = data.top;
+        });
+      },
+    });
+    const photo = tgUser?.photo_url;
+    if (photo) {
+      const img = new Image();
+      img.onload = () => {
+        game.view.avatar = img;
+      };
+      img.src = photo;
+    }
     audio.warm();
+    reportLaunch();
   })
   .catch((error) => {
     bootError = error?.message || String(error);
