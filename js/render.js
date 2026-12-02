@@ -251,7 +251,8 @@ function layoutResults(L, view) {
       y: panel.y + h - 430,
       w: w - 140,
       h: 124,
-      label: view.adBusy ? '...' : tr('WATCH AD', 'СМОТРЕТЬ'),
+      label: view.adBusy ? '...' : tr('CONTINUE FOR AN AD', 'ПРОДОЛЖИТЬ ЗА РЕКЛАМУ'),
+      icon: view.adBusy ? null : 'reward',
     };
     if (view.results.done) push(L, 'revive', L.resultButtons.revive);
   }
@@ -621,7 +622,7 @@ function drawResults(ctx, assets, game, L, now) {
   const shift = y - panelRect.y;
   if (L.resultButtons.revive) {
     const b = shifted(L.resultButtons.revive, shift);
-    drawButton(ctx, b, PAL.gold, PAL.dark, game.view.pressed === 'revive' ? 0.94 : 1);
+    drawButton(ctx, b, PAL.gold, PAL.dark, game.view.pressed === 'revive' ? 0.94 : 1, assets);
   }
   const again = shifted(L.resultButtons.again, shift);
   drawButton(ctx, again, again.gold ? PAL.gold : PAL.raised, again.gold ? PAL.dark : PAL.text, game.view.pressed === 'again' ? 0.94 : 1);
@@ -703,7 +704,7 @@ function iconButton(ctx, assets, rect, name, color, pressed, rot = 0) {
   ctx.restore();
 }
 
-function drawButton(ctx, rect, fill, labelColor, scale) {
+function drawButton(ctx, rect, fill, labelColor, scale, assets) {
   const cx = rect.x + rect.w / 2;
   const cy = rect.y + rect.h / 2;
   ctx.save();
@@ -712,8 +713,19 @@ function drawButton(ctx, rect, fill, labelColor, scale) {
   roundRect(ctx, -rect.w / 2, -rect.h / 2, rect.w, rect.h, 32);
   ctx.fillStyle = fill;
   ctx.fill();
-  const size = fitSize(ctx, rect.label, rect.w - 48, rect.sub ? 56 : rect.h > 130 ? 64 : 48);
-  text(ctx, rect.label, 0, rect.sub ? -28 : 2, size, labelColor, 'center');
+  const icon = rect.icon && assets?.icon(rect.icon, labelColor);
+  const iconSize = icon ? Math.min(56, rect.h * 0.42) : 0;
+  const gap = icon ? 18 : 0;
+  const size = fitSize(ctx, rect.label, rect.w - 64 - iconSize - gap, rect.sub ? 56 : rect.h > 130 ? 64 : 48);
+  ctx.font = `${size}px Pixellari, monospace`;
+  const textWidth = ctx.measureText(rect.label).width;
+  let labelX = 0;
+  if (icon) {
+    const left = -(iconSize + gap + textWidth) / 2;
+    blitIcon(ctx, assets, rect.icon, labelColor, left, -iconSize / 2, iconSize, iconSize);
+    labelX = left + iconSize + gap + textWidth / 2;
+  }
+  text(ctx, rect.label, labelX, rect.sub ? -28 : 2, size, labelColor, 'center');
   if (rect.sub) {
     ctx.globalAlpha *= 0.72;
     const subSize = fitSize(ctx, rect.sub, rect.w - 80, 28);

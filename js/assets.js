@@ -60,7 +60,7 @@ export async function loadAssets() {
       );
     });
   });
-  for (const name of ['gear', 'close', 'chevron', 'sound', 'music', 'vibrate', 'crown', 'flame']) {
+  for (const name of ['gear', 'close', 'chevron', 'sound', 'music', 'vibrate', 'crown', 'flame', 'reward']) {
     jobs.push(loadImage(`${uiDir}/${name}.png`).then((img) => {
       if (img) icons[name] = img;
     }));
@@ -77,6 +77,7 @@ export async function loadAssets() {
   function icon(name, color) {
     const img = icons[name];
     if (!img) return null;
+    if (name === 'reward') return img;
     const id = `${name}:${color}`;
     if (!tinted[id]) tinted[id] = tintSolid(img, color);
     return tinted[id];
